@@ -270,7 +270,7 @@
 
     if (SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.trim().length > 10) {
   db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY.trim());
-}
+    }
 
     async function sincronizarDesdeNube() {
       const pill = document.getElementById("estado-nube");
