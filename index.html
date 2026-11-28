@@ -268,7 +268,7 @@
     let db = null;
     let preguntasCache = [];
 
-    if (SUPABASE_URL.startsWith("http") && !SUPABASE_ANON_KEY.includes("TU_CLAVE")) {
+    if (SUPABASE_URL.startsWith("http") && !SUPABASE_ANON_KEY.includes("sb_publishable_rMQqqTcEtjuRN2PrNR_HpA_tZuVKZwc")) {
       db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     }
 
