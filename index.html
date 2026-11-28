@@ -654,13 +654,14 @@
       const incluirClave = document.getElementById("incluir-clave").checked;
 
      let cuerpo =
-        '<div style="text-align:center; margin-bottom:14px;">' +
-        '<img src="https://github.com/Lui5923/index.html/blob/main/encabezado.png?raw=true" alt="Encabezado Evaluación  + '" width="200" style="width:640px; max-width:100%; height:auto ; display:block; margin:0 auto;" />' +
-        '</div>' +
-        '<style="text-align:center;">' + ' <p><strong>Nombre del Estudiante:</strong> __________________________________________________</p>' +
-        '<p><strong>Grado:</strong> ${gradoEval} &nbsp;&nbsp;&nbsp; <strong>Fecha:</strong> _________________ &nbsp;&nbsp;&nbsp; <strong>Calificación:</strong> ____________</p>' +
-        '<p><em>Instrucciones: Lea atentamente cada enunciado, observe las figuras si las hay y responda lo solicitado.</em></p>' +
-        '<hr/>';
+       '<div style="text-align:center; margin-bottom:14px;">' +
+       '<img src="https://github.com/Lui5923/index.html/blob/main/encabezado.png?raw=true" alt="Encabezado Evaluación  + '" width="200" style="width:640px; max-width:100%; height:auto ; display:block; margin:0 auto;" />' +
+       '</div>' +
+       '<style="text-align:center;"'> + 
+       ' <p><strong>Nombre del Estudiante:</strong> __________________________________________________</p>' +
+       '<p><strong>Grado:</strong> ${gradoEval} &nbsp;&nbsp;&nbsp; <strong>Fecha:</strong> _________________ &nbsp;&nbsp;&nbsp; <strong>Calificación:</strong> ____________</p>' +
+       '<p><em>Instrucciones: Lea atentamente cada enunciado, observe las figuras si las hay y responda lo solicitado.</em></p>' +
+       '<hr/>';
       
       elegidas.forEach((p, idx) => {
         cuerpo += `<p><strong>${idx + 1}. ${p.enunciado}</strong></p>`;
