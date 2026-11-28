@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Banco de Preguntas - I.E.D. Técnica Bilingüe Jorge Nicolás Abello</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
     :root {
       --primary: #1b4332;
@@ -75,13 +75,17 @@
     .badge {
       display: inline-block; background: #e6f4ea; color: var(--primary);
       padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
-      margin-right: 6px;
+      margin-right: 6px; margin-bottom: 4px;
     }
     .msg { padding: 10px 14px; border-radius: 8px; margin-top: 12px; font-weight: 500; }
     .ok { background: #dcfce7; color: #166534; }
     .err { background: #fee2e2; color: #991b1b; }
     .info { background: #e0f2fe; color: #075985; }
-    .preview-img { max-width: 220px; border-radius: 8px; margin-top: 8px; border: 1px solid var(--border); }
+    .preview-img { max-width: 240px; border-radius: 8px; margin-top: 8px; border: 1px solid var(--border); display: block; }
+    .img-toggle-box {
+      margin-top: 8px; padding: 8px 10px; background: #f8fafc;
+      border: 1px dashed #cbd5e1; border-radius: 8px;
+    }
     @media (max-width: 768px) {
       .layout { flex-direction: column; }
       .sidebar { width: 100%; }
@@ -160,7 +164,7 @@
             </div>
             <div>
               <label for="tema">Tema de la pregunta:</label>
-              <input id="tema" required placeholder="Ej. Funciones Lineales" />
+              <input id="tema" required placeholder="Ej. Circunferencia" />
             </div>
           </div>
           <div class="grid-2" style="margin-top:12px;">
@@ -185,7 +189,7 @@
           </div>
           <div style="margin-top:12px;">
             <label for="imagen-manual">Adjuntar imagen (Opcional):</label>
-            <input type="file" id="imagen-manual" accept="image/png, image/jpeg" />
+            <input type="file" id="imagen-manual" accept="image/*" />
           </div>
           <div class="grid-2" style="margin-top:12px;">
             <div><label for="op-a">Opción A (Opcional):</label><input id="op-a" /></div>
@@ -211,7 +215,7 @@
         <h2>Módulo Docente: Subir Documento en Word (.docx)</h2>
         <div class="card">
           <p style="color:var(--muted); margin-top:0;">
-            Sube un archivo <code>.docx</code>. El sistema extraerá los párrafos como preguntas y los guardará en la base de datos en línea.
+            Sube un archivo <code>.docx</code>. Se conservará el orden exacto del documento y se extraerán tanto los textos como las imágenes.
           </p>
           <div class="grid-2">
             <div>
@@ -220,7 +224,7 @@
             </div>
             <div>
               <label for="tema-word">Tema de las preguntas:</label>
-              <input id="tema-word" placeholder="Ej. Funciones Cuadráticas" />
+              <input id="tema-word" placeholder="Ej. Circunferencia" />
             </div>
           </div>
           <div class="grid-2" style="margin-top:12px;">
@@ -244,7 +248,7 @@
             <input type="file" id="archivo-word" accept=".docx" onchange="detectarTemaWord(event)" />
           </div>
           <br />
-          <button class="btn" id="btn-procesar-word" onclick="procesarWord()">Procesar y Guardar</button>
+          <button class="btn" id="btn-procesar-word" onclick="procesarWord()">Procesar y Guardar en Orden</button>
           <div id="msg-word"></div>
         </div>
       </section>
@@ -259,19 +263,19 @@
 
   <script>
     const SUPABASE_URL = "https://qihhbfeoppyhwztmoeyp.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_rMQqqTcEtjuRN2PrNR_HpA_tZuVKZwc";
+    const SUPABASE_ANON_KEY = "sb_publishable_TU_CLAVE_PUBLICABLE_COMPLETA";
 
     let db = null;
     let preguntasCache = [];
 
-    if (SUPABASE_URL.startsWith("http")) {
+    if (SUPABASE_URL.startsWith("http") && !SUPABASE_ANON_KEY.includes("TU_CLAVE")) {
       db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     }
 
     async function sincronizarDesdeNube() {
       const pill = document.getElementById("estado-nube");
       if (!db) {
-        pill.textContent = "⚠️ Modo local (sin Supabase)";
+        pill.textContent = "⚠️ Falta clave en código";
         preguntasCache = JSON.parse(localStorage.getItem("abello_respaldo") || "[]");
         actualizarTemasYLista();
         return;
@@ -280,14 +284,15 @@
       const { data, error } = await db
         .from("preguntas")
         .select("*")
-        .order("id", { ascending: false });
+        .order("orden_documento", { ascending: true, nullsFirst: false })
+        .order("id", { ascending: true });
 
       if (error) {
         pill.textContent = "❌ Error de conexión";
         console.error(error);
       } else {
         preguntasCache = data || [];
-        pill.textContent = `🟢 En línea (${preguntasCache.length} preguntas)`;
+        pill.textContent = `🟢 En línea (${preguntasCache.length} ítems)`;
       }
       actualizarTemasYLista();
     }
@@ -312,6 +317,14 @@
       });
     }
 
+    function siguienteOrdenBase() {
+      const maxOrden = preguntasCache.reduce((acc, item) => {
+        const val = Number(item.orden_documento || 0);
+        return val > acc ? val : acc;
+      }, 0);
+      return maxOrden + 1000;
+    }
+
     async function guardarPreguntaManual(e) {
       e.preventDefault();
       const btn = document.getElementById("btn-guardar-manual");
@@ -334,7 +347,9 @@
         opcion_c: document.getElementById("op-c").value.trim(),
         opcion_d: document.getElementById("op-d").value.trim(),
         respuesta_correcta: document.getElementById("correcta").value,
-        imagen: imagenBase64
+        imagen: imagenBase64,
+        orden_documento: siguienteOrdenBase(),
+        documento_origen: "Manual"
       };
 
       if (db) {
@@ -348,7 +363,7 @@
         await sincronizarDesdeNube();
       } else {
         registro.id = Date.now();
-        preguntasCache.unshift(registro);
+        preguntasCache.push(registro);
         localStorage.setItem("abello_respaldo", JSON.stringify(preguntasCache));
       }
 
@@ -358,18 +373,89 @@
       btn.disabled = false;
     }
 
+    function mimeDesdeRuta(ruta) {
+      const lower = (ruta || "").toLowerCase();
+      if (lower.endsWith(".png")) return "image/png";
+      if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+      if (lower.endsWith(".gif")) return "image/gif";
+      if (lower.endsWith(".webp")) return "image/webp";
+      return "image/png";
+    }
+
+    async function extraerBloquesOrdenadosDocx(arrayBuffer) {
+      const zip = await JSZip.loadAsync(arrayBuffer);
+      const docXmlStr = await zip.file("word/document.xml").async("string");
+      const relsFile = zip.file("word/_rels/document.xml.rels");
+      const relsXmlStr = relsFile ? await relsFile.async("string") : "";
+
+      const parser = new DOMParser();
+      const relsDoc = parser.parseFromString(relsXmlStr, "application/xml");
+      const relMap = {};
+      relsDoc.querySelectorAll("Relationship").forEach(rel => {
+        const id = rel.getAttribute("Id");
+        const target = rel.getAttribute("Target") || "";
+        const cleanTarget = target.replace(/^\/+/, "");
+        const fullPath = cleanTarget.startsWith("word/") ? cleanTarget : `word/${cleanTarget}`;
+        relMap[id] = fullPath;
+      });
+
+      const xmlDoc = parser.parseFromString(docXmlStr, "application/xml");
+      const body = xmlDoc.getElementsByTagName("w:body")[0] || xmlDoc.documentElement;
+
+      const bloques = [];
+      const hijos = Array.from(body.childNodes);
+
+      for (const nodo of hijos) {
+        if (nodo.nodeName !== "w:p") continue;
+
+        const textos = Array.from(nodo.getElementsByTagName("w:t"))
+          .map(t => t.textContent || "")
+          .join("")
+          .trim();
+
+        const rIds = [];
+        Array.from(nodo.getElementsByTagName("a:blip")).forEach(blip => {
+          const rid = blip.getAttribute("r:embed");
+          if (rid) rIds.push(rid);
+        });
+        Array.from(nodo.getElementsByTagName("v:imagedata")).forEach(img => {
+          const rid = img.getAttribute("r:id");
+          if (rid) rIds.push(rid);
+        });
+
+        const imagenesBase64 = [];
+        for (const rid of rIds) {
+          const rutaZip = relMap[rid];
+          if (rutaZip && zip.file(rutaZip)) {
+            const b64 = await zip.file(rutaZip).async("base64");
+            const mime = mimeDesdeRuta(rutaZip);
+            imagenesBase64.push(`data:${mime};base64,${b64}`);
+          }
+        }
+
+        if (textos.length > 0 || imagenesBase64.length > 0) {
+          bloques.push({
+            texto: textos || "[Imagen del documento]",
+            imagenes: imagenesBase64
+          });
+        }
+      }
+
+      return bloques;
+    }
+
     async function detectarTemaWord(e) {
       const file = e.target.files[0];
       if (!file) return;
       try {
-        const arrayBuffer = await file.arrayBuffer();
-        const result = await mammoth.extractRawText({ arrayBuffer });
-        const lineas = result.value.split("\n").map(l => l.trim()).filter(l => l.length > 5);
-        if (lineas.length > 0 && !document.getElementById("tema-word").value.trim()) {
-          document.getElementById("tema-word").value = lineas[0].slice(0, 60);
+        const buf = await file.arrayBuffer();
+        const bloques = await extraerBloquesOrdenadosDocx(buf);
+        const primeroConTexto = bloques.find(b => b.texto && b.texto !== "[Imagen del documento]");
+        if (primeroConTexto && !document.getElementById("tema-word").value.trim()) {
+          document.getElementById("tema-word").value = primeroConTexto.texto.slice(0, 60);
         }
       } catch (err) {
-        console.warn("No se pudo detectar el tema:", err);
+        console.warn("No se pudo detectar tema:", err);
       }
     }
 
@@ -390,36 +476,65 @@
 
       btn.disabled = true;
       msg.className = "msg info";
-      msg.textContent = "Extrayendo preguntas del archivo Word...";
+      msg.textContent = "Extrayendo preguntas e imágenes respetando el orden del Word...";
 
       try {
-        const arrayBuffer = await fileInput.files[0].arrayBuffer();
-        const result = await mammoth.extractRawText({ arrayBuffer });
-        const parrafos = result.value
-          .split("\n")
-          .map(p => p.trim())
-          .filter(p => p.length > 3);
+        const file = fileInput.files[0];
+        const buf = await file.arrayBuffer();
+        const bloques = await extraerBloquesOrdenadosDocx(buf);
 
-        if (!parrafos.length) {
+        if (!bloques.length) {
           msg.className = "msg err";
-          msg.textContent = "No se encontró texto válido en el documento.";
+          msg.textContent = "No se encontró contenido válido en el documento.";
           btn.disabled = false;
           return;
         }
 
-        const lote = parrafos.map(texto => ({
-          enunciado: texto,
-          opcion_a: "",
-          opcion_b: "",
-          opcion_c: "",
-          opcion_d: "",
-          respuesta_correcta: "",
-          grado,
-          categoria,
-          tema,
-          docente,
-          imagen: null
-        }));
+        const baseOrden = siguienteOrdenBase();
+        const lote = [];
+        let contadorOrden = 0;
+
+        for (const b of bloques) {
+          if (b.imagenes.length > 0) {
+            // Si el párrafo tiene texto e imagen, guardamos el ítem con la primera imagen
+            // y si hay más de una imagen en el mismo bloque, cada una en su orden exacto.
+            b.imagenes.forEach((imgDataUrl, idxImg) => {
+              contadorOrden += 1;
+              lote.push({
+                enunciado: idxImg === 0 ? b.texto : `${b.texto} (Imagen ${idxImg + 1})`,
+                opcion_a: "",
+                opcion_b: "",
+                opcion_c: "",
+                opcion_d: "",
+                respuesta_correcta: "",
+                grado,
+                categoria,
+                tema,
+                docente,
+                imagen: imgDataUrl,
+                orden_documento: baseOrden + contadorOrden,
+                documento_origen: file.name
+              });
+            });
+          } else {
+            contadorOrden += 1;
+            lote.push({
+              enunciado: b.texto,
+              opcion_a: "",
+              opcion_b: "",
+              opcion_c: "",
+              opcion_d: "",
+              respuesta_correcta: "",
+              grado,
+              categoria,
+              tema,
+              docente,
+              imagen: null,
+              orden_documento: baseOrden + contadorOrden,
+              documento_origen: file.name
+            });
+          }
+        }
 
         if (db) {
           const { error } = await db.from("preguntas").insert(lote);
@@ -427,13 +542,14 @@
           await sincronizarDesdeNube();
         } else {
           lote.forEach((item, i) => { item.id = Date.now() + i; });
-          preguntasCache = [...lote, ...preguntasCache];
+          preguntasCache = [...preguntasCache, ...lote];
           localStorage.setItem("abello_respaldo", JSON.stringify(preguntasCache));
         }
 
+        const totalImg = lote.filter(x => x.imagen).length;
         fileInput.value = "";
         msg.className = "msg ok";
-        msg.textContent = `¡Se importaron ${lote.length} preguntas bajo el tema "${tema}" para Grado ${grado}!`;
+        msg.textContent = `¡Listo! Se guardaron ${lote.length} elementos en el orden exacto del Word (incluyendo ${totalImg} imagen/es).`;
       } catch (err) {
         msg.className = "msg err";
         msg.textContent = "Error al procesar el archivo: " + err.message;
@@ -477,17 +593,26 @@
         <div class="pregunta-item">
           <label style="display:flex; gap:10px; align-items:flex-start; cursor:pointer;">
             <input type="checkbox" class="chk-preg" value="${p.id}" style="width:auto; margin-top:4px;" />
-            <div>
+            <div style="flex:1;">
               <span class="badge">Grado ${p.grado}</span>
               <span class="badge">${p.categoria}</span>
               <span class="badge">${p.tema || "General"}</span>
+              ${p.documento_origen ? `<span class="badge">Doc: ${p.documento_origen}</span>` : ""}
               <div style="margin-top:6px;"><strong>${p.enunciado}</strong></div>
               ${p.opcion_a ? `<div>A) ${p.opcion_a}</div>` : ""}
               ${p.opcion_b ? `<div>B) ${p.opcion_b}</div>` : ""}
               ${p.opcion_c ? `<div>C) ${p.opcion_c}</div>` : ""}
               ${p.opcion_d ? `<div>D) ${p.opcion_d}</div>` : ""}
-              ${p.imagen ? `<img src="${p.imagen}" class="preview-img" alt="Imagen pregunta" />` : ""}
-              <div style="margin-top:4px;"><small style="color:#6b7280;">Autor: ${p.docente || "N/A"}</small></div>
+              ${p.imagen ? `
+                <div class="img-toggle-box">
+                  <img src="${p.imagen}" class="preview-img" alt="Imagen pregunta" />
+                  <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-weight:500; cursor:pointer;">
+                    <input type="checkbox" class="chk-img" data-id="${p.id}" checked style="width:auto;" />
+                    🖼️ Incluir esta imagen en el examen al descargar
+                  </label>
+                </div>
+              ` : ""}
+              <div style="margin-top:6px;"><small style="color:#6b7280;">Autor: ${p.docente || "N/A"}</small></div>
             </div>
           </label>
         </div>
@@ -502,6 +627,11 @@
         msg.textContent = "Por favor, marca al menos una pregunta.";
         return;
       }
+
+      const imgsPermitidas = new Set(
+        [...document.querySelectorAll(".chk-img:checked")].map(el => Number(el.getAttribute("data-id")))
+      );
+
       const elegidas = preguntasCache.filter(p => ids.includes(p.id));
       const gradoEval = document.getElementById("filtro-grado").value;
       const incluirClave = document.getElementById("incluir-clave").checked;
@@ -516,7 +646,9 @@
 
       elegidas.forEach((p, idx) => {
         cuerpo += `<p><strong>${idx + 1}. ${p.enunciado}</strong></p>`;
-        if (p.imagen) cuerpo += `<p><img src="${p.imagen}" width="260" /></p>`;
+        if (p.imagen && imgsPermitidas.has(p.id)) {
+          cuerpo += `<p><img src="${p.imagen}" width="280" /></p>`;
+        }
         if (p.opcion_a) cuerpo += `<p>&nbsp;&nbsp;&nbsp;A) ${p.opcion_a}</p>`;
         if (p.opcion_b) cuerpo += `<p>&nbsp;&nbsp;&nbsp;B) ${p.opcion_b}</p>`;
         if (p.opcion_c) cuerpo += `<p>&nbsp;&nbsp;&nbsp;C) ${p.opcion_c}</p>`;
@@ -548,7 +680,7 @@
       URL.revokeObjectURL(url);
 
       msg.className = "msg ok";
-      msg.textContent = "¡Examen generado y descargado con éxito!";
+      msg.textContent = "¡Examen generado y descargado con el orden y las imágenes seleccionadas!";
     }
 
     function renderListaAdmin() {
@@ -562,8 +694,10 @@
           <span class="badge">Grado ${p.grado}</span>
           <span class="badge">${p.categoria}</span>
           <span class="badge">${p.tema || "General"}</span>
+          ${p.documento_origen ? `<span class="badge">Doc: ${p.documento_origen}</span>` : ""}
           <p style="margin:8px 0;"><strong>${p.enunciado}</strong></p>
-          <small style="color:#6b7280; display:block; margin-bottom:8px;">Autor: ${p.docente || "N/A"}</small>
+          ${p.imagen ? `<img src="${p.imagen}" class="preview-img" alt="Imagen pregunta" />` : ""}
+          <small style="color:#6b7280; display:block; margin:8px 0;">Autor: ${p.docente || "N/A"}</small>
           <button class="btn btn-danger" onclick="eliminarPregunta(${p.id})">🗑️ Eliminar esta pregunta</button>
         </div>
       `).join("");
