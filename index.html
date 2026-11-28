@@ -16,6 +16,23 @@
       --muted: #6b7280;
       --border: #d1d5db;
     }
+
+    body {
+  position: relative;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRClpTEdfInsezHXyFNAX-x-QYTECCOXKgF7Axp_NbaaA&s=10");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 320px auto;
+  opacity: 0.12; /* Sube o baja este número (0.05 a 0.30) para más o menos transparencia */
+  pointer-events: none;
+  z-index: -1;
+}
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
     .layout { display: flex; min-height: 100vh; }
